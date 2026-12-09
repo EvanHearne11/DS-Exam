@@ -30,6 +30,7 @@ export class TicketingStack extends cdk.Stack {
       partitionKey: { name: "orderId", type: dynamodb.AttributeType.NUMBER },
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       tableName: "Orders",
+      stream: dynamodb.StreamViewType.NEW_IMAGE,
     });
 
     new custom.AwsCustomResource(this, "eventsddbInitData", {
@@ -103,14 +104,25 @@ export class TicketingStack extends cdk.Stack {
     });
 
     const lambdaD = new lambdanode.NodejsFunction(this, "lambdaD", {
-      runtime: lambda.Runtime.NODEJS_22_X,
-      entry: `${__dirname}/../lambdas/lambdaD.ts`,
-      timeout: cdk.Duration.seconds(15),
-      memorySize: 128,
-      environment: {
-        REGION: "eu-west-1",
-      },
-    });
+  runtime: lambda.Runtime.NODEJS_22_X,
+  entry: `${__dirname}/../lambdas/lmdad.ts`,
+  timeout: cdk.Duration.seconds(15),
+  memorySize: 128,
+  environment: {
+    EVENTS_TABLE_NAME: eventsTable.tableName,
+    REGION: "eu-west-1",
+  },
+});
+
+const ordersStreamEventSource = new events.DynamoEventSource(
+  ordersTable,
+  {
+    startingPosition: lambda.StartingPosition.LATEST,
+    batchSize: 5,
+  }
+);
+
+lambdaD.addEventSource(ordersStreamEventSource);
 
    
     new lambda.EventInvokeConfig(this, "LambdaAEventInvokeConfig", {
@@ -150,6 +162,7 @@ ticketingTopic.addSubscription(
 
     eventsTable.grantReadWriteData(lambdaA);
     ordersTable.grantReadWriteData(lambdaC);
+    eventsTable.grantReadWriteData(lambdaD);
 
     // Output
 
