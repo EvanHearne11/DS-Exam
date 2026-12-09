@@ -24,6 +24,10 @@ export const handler: SNSHandler = async (event) => {
       venueType: venueType as DBEventItem["venueType"],
       eventType: eventType as DBEventItem["eventType"],
     };
+    
+if (dbEvent.eventType === "Sport" && dbEvent.venueType === "Theatre") {
+  throw new Error("Sport events cannot be held in a Theatre");
+}
 
   
     await ddbDocClient.send(
